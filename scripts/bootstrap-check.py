@@ -536,13 +536,14 @@ def write_package_baseline(
     paths: list[str],
     existing: dict[str, Any] | None = None,
     adoption: dict[str, Any] | None = None,
+    entry_hashes: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     entries = dict((existing or {}).get("entries", {}))
     updated: list[str] = []
     for relative_path in paths:
         source_path = source_root / relative_path
         if source_path.is_file() and not source_path.is_symlink():
-            entries[relative_path] = file_digest(source_path)
+            entries[relative_path] = (entry_hashes or {}).get(relative_path, file_digest(source_path))
             updated.append(relative_path)
     baseline_path = package_baseline_path(target_root)
     baseline_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1461,12 +1462,18 @@ def apply_legacy_baseline(payload: dict[str, Any], approved_action_ids: list[str
             blocked.append({"path": str(action["path"]), "reason": "target changed after preview or is no longer a regular file; rerun preview"})
     baseline_update = None
     if not blocked:
+        target_hashes = {
+            str(action["path"]): str(action["target_sha256"])
+            for action in preview["actions"]
+            if str(action["id"]) in approved and action.get("target_sha256")
+        }
         baseline_update = write_package_baseline(
             target_root,
             source_root,
             payload["public_file_groups"],
             [str(actions[action_id]["path"]) for action_id in sorted(approved)],
             adoption={"kind": "operator_attested_present_state", "attestation": attestation.strip()},
+            entry_hashes=target_hashes,
         )
     for action in preview["actions"]:
         if str(action["id"]) not in approved:
@@ -2197,7 +2204,23 @@ def apply_upgrade_preview(payload: dict[str, Any], approved_action_ids: list[str
         blocked.append({"path": "<approval>", "reason": "at least one --approve-action ID is required"})
     if payload["target_kind"] != "existing_precode":
         blocked.append({"path": "<target-project-root>", "reason": "upgrade apply is limited to existing Precode targets"})
-    if preview["package_state_classification"] in {"dirty_package_edits", "mixed_or_unknown", "blocked"}:
+    preview_actions = {str(action["id"]): action for action in preview["actions"]}
+    approved_missing_only = bool(approved) and all(
+        preview_actions.get(action_id, {}).get("category") == "review_package_copy_candidate"
+        for action_id in approved
+    )
+    package_state_blocked = preview["package_state_classification"] in {"dirty_package_edits", "mixed_or_unknown", "blocked"}
+    owner_edits = any(
+        action.get("category") == "preserve_owner_edit"
+        for action in preview["actions"]
+    )
+    missing_copy_exception = (
+        preview["package_state_classification"] in {"dirty_package_edits", "mixed_or_unknown"}
+        and approved_missing_only
+        and not owner_edits
+        and not preview.get("blockers")
+    )
+    if package_state_blocked and not missing_copy_exception:
         blocked.append(
             {
                 "path": "<upgrade>",
@@ -2208,7 +2231,6 @@ def apply_upgrade_preview(payload: dict[str, Any], approved_action_ids: list[str
         for blocker in payload["blockers"] + preview["blockers"]:
             blocked.append({"path": "<upgrade>", "reason": str(blocker)})
 
-    preview_actions = {str(action["id"]): action for action in preview["actions"]}
     for action_id in sorted(approved):
         action = preview_actions.get(action_id)
         if action is None:
@@ -3363,8 +3385,8 @@ def self_test() -> int:
         dirty_precode_payload["package_upgrade_preview"] = build_upgrade_preview(dirty_precode_payload)
         assert dirty_precode_payload["package_upgrade_preview"]["package_state_classification"] == "mixed_or_unknown"
         dirty_apply = apply_upgrade_preview(dirty_precode_payload, upgrade_copy_ids)
-        assert dirty_apply["status"] == "blocked"
-        assert any("refuses dirty or unknown package state" in item["reason"] for item in dirty_apply["blocked"])
+        assert dirty_apply["status"] == "applied"
+        assert (dirty_precode_target / "docs" / "PRECODE-GUIDED-SETUP.md").read_text(encoding="utf-8") == "target edit\n"
 
         refresh_source = base / "refresh-source"
         refresh_target = base / "refresh-target"
@@ -3442,8 +3464,44 @@ def self_test() -> int:
         legacy_apply = apply_legacy_baseline(legacy_payload, legacy_ids, "Dan accepts this present package-owned state for baseline adoption.")
         assert legacy_apply["status"] == "applied"
         assert (legacy_target / PACKAGE_BASELINE_RELATIVE_PATH).is_file()
+        legacy_baseline = json.loads((legacy_target / PACKAGE_BASELINE_RELATIVE_PATH).read_text(encoding="utf-8"))["files"]
+        legacy_path = legacy_target / "docs" / "PRECODE-GUIDED-SETUP.md"
+        assert legacy_baseline["docs/PRECODE-GUIDED-SETUP.md"] == file_digest(legacy_path)
+        legacy_payload["existing_file_refresh_preview"] = build_existing_file_refresh_preview(
+            build_payload(refresh_source.as_posix(), legacy_target.as_posix())
+        )
+        assert next(
+            action for action in legacy_payload["existing_file_refresh_preview"]["actions"]
+            if action["path"] == "docs/PRECODE-GUIDED-SETUP.md"
+        )["category"] == "refresh_existing_package_file"
         rejected_legacy = apply_legacy_baseline(legacy_payload, legacy_ids, "too short")
         assert rejected_legacy["status"] == "blocked"
+        missing_path = refresh_source / "docs" / "NEW-UPSTREAM-FILE.md"
+        missing_path.write_text("new upstream package file\n", encoding="utf-8")
+        legacy_missing_payload = build_payload(refresh_source.as_posix(), legacy_target.as_posix())
+        legacy_missing_payload["legacy_baseline_preview"] = build_legacy_baseline_preview(legacy_missing_payload)
+        missing_legacy_ids = [
+            action["id"]
+            for action in legacy_missing_payload["legacy_baseline_preview"]["actions"]
+            if action["category"] == "review_legacy_baseline_adoption"
+        ]
+        missing_legacy_apply = apply_legacy_baseline(
+            legacy_missing_payload,
+            missing_legacy_ids,
+            "Dan accepts the present package-owned state for baseline adoption.",
+        )
+        assert missing_legacy_apply["status"] == "applied"
+        legacy_missing_payload["package_upgrade_preview"] = build_upgrade_preview(legacy_missing_payload)
+        missing_copy_ids = [
+            action["id"]
+            for action in legacy_missing_payload["package_upgrade_preview"]["actions"]
+            if action["category"] == "review_package_copy_candidate" and action["path"] == "docs/NEW-UPSTREAM-FILE.md"
+        ]
+        assert len(missing_copy_ids) == 1
+        missing_copy_apply = apply_upgrade_preview(legacy_missing_payload, missing_copy_ids)
+        assert missing_copy_apply["status"] == "applied"
+        assert (legacy_target / "docs" / "NEW-UPSTREAM-FILE.md").read_text(encoding="utf-8") == "new upstream package file\n"
+        missing_path.unlink()
         assert not any(action["path"] == "user-created.txt" for action in refresh_actions)
         refresh_payload["existing_file_refresh_apply"] = apply_existing_file_refresh(refresh_payload, [refresh_action["id"]])
         assert refresh_payload["existing_file_refresh_apply"]["status"] == "applied"

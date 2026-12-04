@@ -9,8 +9,8 @@
 Creator: Dan Sears / Recode
 License: Apache-2.0
 Copyright: © 2026 Dan Sears / Recode
-Document version: v0.1.20
-Last updated: 2026-09-09
+Document version: v0.1.21
+Last updated: 2026-12-03
 
 ## Purpose
 
@@ -113,9 +113,31 @@ Requirement-to-proof trace:
 
 Use the trace to explain evidence, not to create proof. A generated test, generated property, trace table, screenshot, browser note, AI critique, external status row or summary, or generated report is not complete proof by itself. It becomes evidence only when tied to recorded checks, structured manual verification, Closeout Evidence, accepted review, or a promoted follow-up path. Tiny docs-only or low-risk work does not need traceability ceremony unless proof drift would affect acceptance confidence.
 
+### Example: Dataset-Backed Acceptance
+
+In the PRD Acceptance Oracle Matrix, link the criterion “Preserve the record ID in every transformed row” to the integration check for synthetic dataset `record-identities/v1`, evaluator `identity-eval/v1`, and the project-approved threshold of 4 out of 4 matching IDs. The project owns the fixtures, evaluator, and threshold.
+
+In Closeout Evidence, cite the recorded result and tested revision for each run. For example, the candidate revision scored 4 out of 4 and passed. A known regression that rewrites one ID scored 3 out of 4 and failed the same threshold. This evidence covers ID preservation on the four represented cases. Record broader behavior as remaining uncertainty and take the result to human review.
+
+### Related Verification Paths
+
 Use `tasks/reference/RALPH-LOOP-PROTOCOL.md` when the active bead is testable enough for bounded retry against a validator set. Ralph attempt results are evidence inputs; they do not replace recorded checks, closeout evidence, review, or acceptance.
 
 Use `tasks/prds/PRD-023-implemented-bead-reversal-workflow.md` when proof is needed for a reversal bead. A Git revert, deleted code path, restored file, or manual undo is review input until the reversal bead records checks and manual verification. Reversal proof should show the intended behavior is restored or superseded and the named preserved behavior still works.
+
+## Project-Required Checks
+
+Keep durable project gates in `ACCEPTANCE.md` and name the applicable criterion, approved command or manual procedure, and expected evidence in the bead's existing Checks and proof guidance. Record local commands with `bash scripts/record-check.sh -- <approved command>`. Record the evidence source and disposition for each required check in Closeout Evidence.
+
+| Disposition | What to record |
+|---|---|
+| Passed | The passing result, its source, and what was tested. |
+| Failed | The failed result and the behavior or check that failed. |
+| Missing | The required result is absent or its applicability to the current change cannot be established. |
+| Stale | The result is known to cover an earlier revision or worktree state affected by a later relevant change. |
+| Explicitly inapplicable | The reason the governing criterion does not apply to this change. |
+
+The local check ledger identifies the bead and branch. Where freshness matters, cite a CI result tied to the tested revision or add structured manual verification identifying the tested revision or worktree state. For a dirty worktree, identify the tested changes as well as its base revision. A failed, missing, or stale required result leaves the work awaiting evidence. Human review determines acceptance.
 
 ## Minimum Expectations
 
@@ -191,6 +213,12 @@ Sensitive beads should name:
 - secrets/privacy exclusions
 - rollback or escape path
 - manual verification requirement
+
+### Example: Tenant Access And A No-PII Boundary
+
+Suppose the project's `SECURITY.md` permits tenant members to read their own tenant's export and excludes personal data from the export. Put all three expected outcomes in `ACCEPTANCE.md`: a synthetic member can read their own tenant's export, a different tenant's member is denied, and the export builder omits a synthetic prohibited field. Reference the owner and requirement in the bead. Before authorization or export configuration changes, obtain explicit human approval for the specific mutation.
+
+Record the three outcomes, evidence source, and tested state in Closeout Evidence. If any outcome fails or cannot be verified, leave the work awaiting evidence and keep the changed export path disabled. For an already enabled path, follow the approved rollback or blocked escape. The human reviewer decides acceptance after proof and approvals are present.
 
 ## Manual Verification Format
 

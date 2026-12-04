@@ -9,8 +9,8 @@
 Creator: Dan Sears / Recode
 License: Apache-2.0
 Copyright: (c) 2026 Dan Sears / Recode
-Document version: v0.1.7
-Last updated: 2026-09-20
+Document version: v0.1.8
+Last updated: 2026-12-03
 
 ## Purpose
 
@@ -83,6 +83,12 @@ When a plan is needed, review it before implementation for:
 - the highest-risk uncovered inputs or failure modes
 
 This is advisory planning guidance. It does not create plan authority, approve a bead, or replace PRD, Architecture Shaping, Verification Guardrail, review, or human approval.
+
+## Project-Owned Language And Dependency Policy
+
+When a project has a stack policy, record the approved languages, frameworks, dependency rules, and exception approver in `PROJECT-CONTEXT.md`. When a bead adds or changes a dependency, compare the proposed change against that policy before editing the manifest. Stop for an explicit project decision when the change is outside policy. Record an approved exception with the approver and the exact dependency or change it covers.
+
+For applicable type checks, lint, tests, and module-boundary checks, use the project's approved commands and carry the required evidence into the existing [Verification Guardrail Protocol](VERIFICATION-GUARDRAIL-PROTOCOL.md). A policy exception leaves separately required checks in place. A bead with no applicable engineering gate continues to use the ordinary proportional quality floor.
 
 ## Routing
 

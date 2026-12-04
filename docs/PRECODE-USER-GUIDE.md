@@ -9,8 +9,8 @@
 Creator: Dan Sears / Recode
 License: Apache-2.0
 Copyright: © 2026 Dan Sears / Recode
-Document version: v0.7.107
-Last updated: 2026-09-06
+Document version: v0.7.108
+Last updated: 2026-12-03
 
 ## 1. Start Here
 <!-- ANCHOR: guide-part-1-start-here -->
@@ -787,6 +787,23 @@ Expect a short answer naming:
 For low-risk work, this should be one short quality-floor statement. For riskier work, the agent should route to Architecture Shaping, System Design Pattern, Verification Guardrail, Tool Execution, Review Lanes, or Release Readiness instead of coding.
 
 This is not a production-readiness certification, code-quality score, or new required stage for every bead.
+
+### Carry Project Checks Into Closeout
+
+Use this prompt when a dependency change triggers project-owned checks:
+
+```text
+Compare the proposed manifest change with the approved languages, frameworks,
+and dependency policy in PROJECT-CONTEXT.md. If the change is outside policy,
+stop for the named approver. Record the approver and exact scope of any exception.
+Use ACCEPTANCE.md and the bead to identify the required native type check, lint,
+tests, and module-boundary check. Run the project's approved commands through
+record-check.sh when authorized. In Closeout Evidence, report each required
+check as passed, failed, missing, stale, or explicitly inapplicable, with its
+source or reason. Identify the tested revision or worktree state where freshness
+matters. Leave work awaiting evidence if a required result failed, is missing,
+or is stale. Bring the evidence to me for acceptance.
+```
 
 ### Use The Engineering Quality Standards Taxonomy
 

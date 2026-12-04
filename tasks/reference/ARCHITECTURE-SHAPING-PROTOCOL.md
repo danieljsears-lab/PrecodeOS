@@ -9,8 +9,8 @@
 Creator: Dan Sears / Recode
 License: Apache-2.0
 Copyright: © 2026 Dan Sears / Recode
-Document version: v0.2.0
-Last updated: 2026-09-06
+Document version: v0.2.1
+Last updated: 2026-12-03
 
 ## Purpose
 
@@ -72,6 +72,12 @@ After PRD approval, map explicit risk and impact facts to existing owner files. 
 `python3 scripts/prd-handoff-readiness.py --prd <path> --target decomposition` may expose the same mapping in `details.packet.production_readiness_activation`. The packet reads only explicit PRD fields and remains advisory generated evidence. It does not inspect application code, reveal sensitive values, approve owner-file edits, approve decomposition, or certify production readiness.
 
 If a release-readiness review finds a durable omission, route that omission back to the matching owner and acceptance evidence. Do not hide the decision in a release note, generated packet, or Architecture Brief.
+
+### Example: Preserve An Import Boundary
+
+Suppose `ARCHITECTURE.md` says request handlers call the service layer and only services may import persistence adapters. Put the observable rule in `ACCEPTANCE.md`: the module-boundary check allows a handler to call a service and rejects a direct persistence import by a handler. In the bead, name the approved check and stop if the change requires a direct import or a rewrite of the invariant. Return any proposed rule change to the architecture owner for a decision.
+
+Record the allowed and prohibited cases in Closeout Evidence using the [Verification Guardrail Protocol](VERIFICATION-GUARDRAIL-PROTOCOL.md#project-required-checks). The Architecture Brief points to the owning decision and expected proof.
 
 ## Interview Rules
 
